@@ -7,18 +7,21 @@ Behind the scenes, it uses Roland Hedberg's great pyoidc library.
 
 Modified by JHUAPL BOSS to support Python3
 
+Modified by Thomas Frössman with fixes and additional modifications.
+
 Quickstart
 ----------
 
 Install djangooidc::
 
     # Latest code - unstable!
-    pip install git+https://github.com/jhuapl-boss/django-oidc.git
-    
+    pip install git+https://github.com/{desiredforkname}/django-oidc.git
+
+(replace {desiredforkname} by the github username; find the fork which suit your needs, or just copy the name from your browser location field).
 
 Then to use it in a Django project, add this to your urls.py::
 
-    url(r'openid/', include('djangooidc.urls')),
+    url(r'^openid/', include('djangooidc.urls')),
 
 
 Then add the following items to your settings.py:
@@ -66,6 +69,26 @@ For example, an Azure AD OP would be::
 You may now test the authentication by going to (on the development server) http://localhost:8000/openid/login or to any
 of your views that requires authentication.
 
+Using a private key jwt for client authentication
+-------------------------------------------------
+If you are using private keys for client authentication with the OP, you can specify it like::
+
+    OIDC_PROVIDERS = {
+        "mitreid": {
+            "srv_discovery_url": "https://mitreid.org/",
+            "behaviour": OIDC_DEFAULT_BEHAVIOUR,
+            "client_registration": {
+                "client_id": "your_client_id",
+                "redirect_uris": ["http://localhost:8000/openid/callback/login/"],
+                'token_endpoint_auth_method': ['private_key_jwt'],
+                "enc_kid": "rsa_test",
+                "keyset_jwk_file": "file://keys/keyset.jwk"
+            }
+        }
+    }
+
+In this case keys/keyset.jwk is the full keyset (public and private keys) used when registering the client with the OP
+manually. (I.E. you've provided the OP with the public key.)
 
 Features
 --------
