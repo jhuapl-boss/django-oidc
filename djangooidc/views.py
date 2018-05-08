@@ -1,18 +1,15 @@
 # coding: utf-8
 
 import logging
-from urllib.parse import parse_qs
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
+from django import forms
 from django.conf import settings
-from django.contrib.auth import logout as auth_logout, authenticate, login
+from django.contrib.auth import authenticate, login, logout as auth_logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import login as auth_login_view, logout as auth_logout_view
-from django.shortcuts import redirect, render_to_response, resolve_url
-from django.http import HttpResponse, HttpResponseRedirect
-from django import forms
-from django.template import RequestContext
-from oic.oic.message import IdToken
+from django.http import HttpResponseRedirect
+from django.shortcuts import redirect, render, resolve_url
 
 from djangooidc.oidc import OIDCClients, OIDCError
 
@@ -59,7 +56,7 @@ def openid(request, op_name=None):
                 request.session["op"] = client.provider_info["issuer"]
             except Exception as e:
                 logger.exception("could not create OOID client")
-                return render_to_response("djangooidc/error.html", {"error": e})
+                return render("djangooidc/error.html", {"error": e})
     else:
         form = DynamicProvider()
 
@@ -68,13 +65,12 @@ def openid(request, op_name=None):
         try:
             return client.create_authn_request(request.session)
         except Exception as e:
-            return render_to_response("djangooidc/error.html", {"error": e})
+            return render("djangooidc/error.html", {"error": e})
 
     # Otherwise just render the list+form.
-    return render_to_response(template_name,
+    return render(request, template_name,
                               {"op_list": [i for i in settings.OIDC_PROVIDERS.keys() if i], 'dynamic': dyn,
-                               'form': form, 'ilform': ilform, "next": request.session["next"]},
-                              context_instance=RequestContext(request))
+                               'form': form, 'ilform': ilform, "next": request.session["next"]},)
 
 
 # Step 4: analyze the token returned by the OP
@@ -84,7 +80,7 @@ def authz_cb(request):
 
     try:
         query = parse_qs(request.META['QUERY_STRING'])
-        userinfo = client.callback(query, request.session)
+        userinfo = client.callback(query, request.session).encode('utf8')
         request.session["userinfo"] = userinfo
         user = authenticate(request=request, **userinfo)
         if user:
@@ -94,7 +90,7 @@ def authz_cb(request):
             raise Exception('this login is not valid in this application')
     except OIDCError as e:
         logging.getLogger('djangooidc.views.authz_cb').exception('Problem logging user in')
-        return render_to_response("djangooidc/error.html", {"error": e, "callback": query})
+        return render("djangooidc/error.html", {"error": e, "callback": query})
 
 
 def logout(request, next_page=None):
@@ -159,7 +155,7 @@ def logout(request, next_page=None):
         """
         request_args = None
         if 'id_token' in request.session.keys():
-            request_args = {'id_token': IdToken(**request.session['id_token'])}
+            request_args = {'id_token': oic.oic.message.IdToken(**request.session['id_token'])}
         res = client.do_end_session_request(state=request.session["state"],
                                             extra_args=extra_args, request_args=request_args)
         content_type = res.headers.get("content-type", "text/html") # In case the logout response doesn't set content-type (Seen with Keycloak)
